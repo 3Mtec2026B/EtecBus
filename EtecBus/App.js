@@ -214,10 +214,91 @@ export default function App() {
     } catch (_) { }
   }
 
+  function openNavigation(){
+    if (!selectedStop) return;
+    const { latitude, longitude } = selectedStop.coordinate;
+    const url = Platform.select({
+      ios: `maps://app?daddr=${latitude},${longitude}`,
+      android: `google.navigation:q=${latitude},${longitude}`
+    });
+    Linking.openURL(url).catch(() => {});
+  }
+
+  if (loading) {
+    return (
+      <View style={styles.loading}>
+        <ActivityIndicator size='large' color='#1E88E5' />
+        <Text style={styles.loadingText}>Carregando mapa...</Text>
+      </View>
+    );
+  }
+
+  const html = buildLeafletHTML(
+    userLocation,
+    nearestStop?.id ?? '',
+    selectedStop?.id ?? ''
+  );
+
   return (  
     <View style={styles.container}>
-      <Text>Vamos lá</Text>
-      <StatusBar style="auto" />
+      <StatusBar style="dark" />
+
+      <View style={styles.header}>
+        <Text style={styles.headerTitle}>🚌 Ônibus para Escola</Text>
+        <Text style={styles.headerSub}>{SCHOOL.name}</Text>
+      </View>
+
+      <WebView
+        ref={webViewRef}
+        style={styles.map}
+        originWhitelist={['*']}
+        source={{ html }}
+        onMessage={handleWebViewMessage}
+        javaScriptEnabled
+        domStorageEnabled
+        mixedContentMode="always"
+      />
+
+      <TouchableOpacity
+        style={styles.fitButton}
+        onPress={() => webViewRef.current?.postMessage(
+          JSON.stringify({ type: 'FIT_ALL'})
+        )}
+      >
+        <Text style={styles.fitButtonText}>🌎 Ver Todos</Text>
+      </TouchableOpacity>
+
+      <View style={styles.panel}>
+        {locationGranted && nearestStop ? (
+          <View style={styles.nearestBanner}>
+            <Text style={styles.nearestLabel}>📍 Ponto mais próximo de você</Text>
+            <Text style={styles.nearestName}>{nearestStop.name}</Text>
+            <Text style={styles.nearestDist}>
+              {formatDistance(nearestStop.distance)} de distância
+            </Text>
+          </View>
+        ): !locationGranted ? (
+          <View style={styles.noGpsBanner}>
+            <Text style={styles.noGpsText}>
+              📵 GPS Desativado - mostrando todos os pontos
+            </Text>
+          </View>
+        ): null}
+      
+        {selectedStop && (
+          <View style={styles.selectedCard}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.selectedName}>{selectedStop.name}</Text>
+              <Text style={styles.selectedLines}>{selectedStop.lines.join(' • ')}</Text>
+            </View>
+            <TouchableOpacity style={styles.navBtn} onPress={openNavigation}>
+              <Text style={styles.navBtnText}>Navegar</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+      
+      </View>
+
     </View>
   );
 }
@@ -225,8 +306,115 @@ export default function App() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: '#f5f7fa',
   },
+  loading: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  loadingText: {
+    marginTop: 12,
+    color: '#555',
+    fontSize: 15
+  },
+  header: {
+    paddingTop: 54,
+    paddingBottom: 12,
+    paddingHorizontal: 20,
+    backgroundColor: '#fff',
+    borderBottomWidth: 1,
+    borderBottomColor: "#E0E0E0"
+  },
+  headerTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#1A237E'
+  },
+  headerSub: {
+    fontSize: 13,
+    color: '#666',
+    marginTop: 2
+  },
+  map: {flex: 1},
+  fitButton: {
+    position: 'absolute',
+    top: 130,
+    right: 16,
+    backgroundColor: '#fff',
+    borderRadius: 20,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2}
+  },
+  fitButtonText: {
+    fontSize: 13,
+    color: '#1A237E',
+    fontWeight: '600'
+  },
+  panel: {
+    backgroundColor: '#fff',
+    paddingHorizontal: 16,
+    paddingBottom: 50,
+    paddingTop: 12,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    elevation: 10,
+    shadowColor: '#000',
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: -3 },
+  },
+  nearestBanner: {
+    backgroundColor: '#E3F2FD',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 10
+  },
+  nearestLabel: {
+    fontSize: 11,
+    color: '#1565C0',
+    fontWeight: '600',
+    textTransform: 'uppercase',
+  },
+  nearestName: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0D47A1',
+    marginTop: 2,
+  },
+  nearestDist: {
+    fontSize: 13,
+    color: '#42A5F5',
+    marginTop: 2
+  },
+  noGpsBanner: {
+    backgroundColor: '#FFF8E1',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 10
+  },
+  noGpsText: {
+    fontSize: 13,
+    color: '#F57F17'
+  },
+  selectedCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F8F9FF',
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#C5CAE9'
+  },
+  selectedName: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#1A237E',
+    flexShrink: 1
+  }
 });
